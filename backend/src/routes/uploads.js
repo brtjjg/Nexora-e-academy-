@@ -1,35 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const db = require('../db');
 const { asyncHandler } = require('../utils');
 const { requireAuth, requireAdmin } = require('../middleware');
+const { createClient } = require('@supabase/supabase-js');
 
-const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
+// Initialize Supabase Client
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
+
 const MAX_MB = parseInt(process.env.MAX_FILE_SIZE_MB, 10) || 500;
-const PUBLIC_URL = process.env.PUBLIC_URL || 'https://nexora-api-sskg.onrender.com';
 
-if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        const sub = req.query.scope || 'misc';
-        const dir = path.join(UPLOAD_DIR, sub);
-        fs.mkdirSync(dir, { recursive: true });
-        cb(null, dir);
-    },
-    filename: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        const id = crypto.randomBytes(16).toString('hex');
-        cb(null, `${Date.now()}-${id}${ext}`);
-    },
-});
-
+// Use memory storage instead of disk storage so files don't get lost on Render
 const upload = multer({
-    storage,
+    storage: multer.memoryStorage(),
     limits: { fileSize: MAX_MB * 1024 * 1024 },
     fileFilter: (req, file, cb) => {
         const allowed = [
@@ -45,8 +30,24 @@ const upload = multer({
     },
 });
 
-function buildUrl(storagePath) {
-    return PUBLIC_URL + '/uploads/' + storagePath.split(path.sep).join('/');
+// Helper function to upload to Supabase
+async function uploadToSupabase(file, scope = 'misc') {
+    const ext = file.originalname.split('.').pop().toLowerCase();
+    const id = crypto.randomBytes(16).toString('hex');
+    const storagePath = `${scope}/${Date.now()}-${id}.${ext}`;
+    
+    const { error } = await supabase.storage.from('nexora-videos').upload(storagePath, file.buffer, {
+        contentType: file.mimetype,
+        duplex: 'half' // Required for Node.js 18+ fetch
+    });
+    
+    if (error) {
+        console.error(`[upload] Supabase error (${scope}):`, error);
+        throw new Error(error.message);
+    }
+    
+    const { data } = supabase.storage.from('nexora-videos').getPublicUrl(storagePath);
+    return { url: data.publicUrl, storagePath: storagePath };
 }
 
 // ============================================================
@@ -67,7 +68,9 @@ router.post('/application-document',
         );
         if (!a.rows.length) return res.status(403).json({ error: 'Application not found' });
 
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
+        // Upload to Supabase
+        const { url, storagePath } = await uploadToSupabase(req.file, 'applications');
+
         const r = await db.query(
             `INSERT INTO application_documents
                 (application_id, document_type, file_name, storage_path,
@@ -79,7 +82,7 @@ router.post('/application-document',
         );
         res.status(201).json({
             document: r.rows[0],
-            url: buildUrl(storagePath),
+            url: url,
         });
     })
 );
@@ -92,8 +95,8 @@ router.post('/lesson-video',
     upload.single('file'),
     asyncHandler(async (req, res) => {
         if (!req.file) return res.status(400).json({ error: 'No file' });
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
-        const url = buildUrl(storagePath);
+        const { url, storagePath } = await uploadToSupabase(req.file, 'videos');
+        
         console.log('[upload] lesson-video saved:', url, req.file.size, 'bytes');
         res.status(201).json({ path: url, storage_path: storagePath });
     })
@@ -111,8 +114,9 @@ router.post('/lesson-attachment',
         if (!['pdf','image'].includes(attachment_type)) {
             return res.status(400).json({ error: 'Invalid attachment_type' });
         }
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
-        res.status(201).json({ path: buildUrl(storagePath), storage_path: storagePath });
+        
+        const { url, storagePath } = await uploadToSupabase(req.file, 'attachments');
+        res.status(201).json({ path: url, storage_path: storagePath });
     })
 );
 
@@ -124,9 +128,10 @@ router.post('/assignment-file',
     upload.single('file'),
     asyncHandler(async (req, res) => {
         if (!req.file) return res.status(400).json({ error: 'No file' });
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
+        
+        const { url, storagePath } = await uploadToSupabase(req.file, 'assignments');
         res.status(201).json({
-            path: buildUrl(storagePath),
+            path: url,
             storage_path: storagePath,
             file_name: req.file.originalname,
             file_type: req.file.mimetype,
@@ -143,8 +148,9 @@ router.post('/course-cover',
     upload.single('file'),
     asyncHandler(async (req, res) => {
         if (!req.file) return res.status(400).json({ error: 'No file' });
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
-        res.status(201).json({ path: buildUrl(storagePath), storage_path: storagePath });
+        
+        const { url, storagePath } = await uploadToSupabase(req.file, 'covers');
+        res.status(201).json({ path: url, storage_path: storagePath });
     })
 );
 
@@ -156,8 +162,10 @@ router.post('/generic',
     upload.single('file'),
     asyncHandler(async (req, res) => {
         if (!req.file) return res.status(400).json({ error: 'No file' });
-        const storagePath = path.relative(UPLOAD_DIR, req.file.path);
-        res.status(201).json({ path: buildUrl(storagePath), storage_path: storagePath });
+        
+        const scope = req.query.scope || 'misc';
+        const { url, storagePath } = await uploadToSupabase(req.file, scope);
+        res.status(201).json({ path: url, storage_path: storagePath });
     })
 );
 
