@@ -1840,38 +1840,57 @@ async function enrollInCourse(courseId) {
 async function openCourseViewer(courseId) {
     setLoading(true);
     try {
-        // 1. Fetch the data from your API (assuming you already have these endpoints)
-        const [courseData, modulesData] = await Promise.all([
-            api('/courses/' + courseId),
-            api('/courses/' + courseId + '/modules') 
+        // 1. Fetch data using your exact backend endpoints
+        const [courseData, progressData, enrollmentsData] = await Promise.all([
+            api(`/courses/${courseId}`),
+            api(`/progress/${courseId}`), // Assuming this is the endpoint based on your screenshot
+            api('/enrollments')
         ]);
 
         const course = courseData.course;
-        const modules = modulesData.modules;
+        const modules = courseData.modules || [];
+        const lessons = courseData.lessons || [];
         
-        // 2. Calculate progress
-        let completedLessons = 0;
-        let totalLessons = 0;
+        const enrollment = (enrollmentsData.enrollments || []).find(e => e.course_id === courseId);
+        const completedArr = progressData.completed || [];
         
-        // Add up total lessons and calculate completed
-        modules.forEach(m => {
-            totalLessons += m.lessons.length;
-            m.lessons.forEach(l => {
-                if (l.is_completed) completedLessons++;
+        // Use your existing access logic
+        const access = computeCourseAccess(course, enrollment);
+
+        // 2. Group lessons into modules and calculate statuses
+        let completedCount = 0;
+        let totalCount = lessons.length;
+
+        const processedModules = modules.map(mod => {
+            // Find lessons that belong to this module
+            const modLessons = lessons.filter(l => l.module_id === mod.id).map(l => {
+                const isCompleted = completedArr.includes(l.id);
+                if (isCompleted) completedCount++;
+                
+                // Use your existing unlock logic
+                const isLocked = !isLessonUnlocked(access, l.id); 
+                
+                return { ...l, is_completed: isCompleted, is_locked: isLocked };
             });
+            return { ...mod, lessons: modLessons };
         });
 
-        const progressPercent = totalLessons === 0 ? 0 : (completedLessons / totalLessons) * 100;
+        // 3. Calculate progress percent
+        const progressPercent = totalCount === 0 ? 0 : (completedCount / totalCount) * 100;
 
-        // 3. Render the new UI
-        document.getElementById('studentCourseViewerContent').innerHTML = renderPremiumCourseViewer(course, modules, progressPercent, completedLessons);
+        // 4. Render using the new premium UI
+        document.getElementById('studentCourseViewerContent').innerHTML = renderPremiumCourseViewer(course, processedModules, progressPercent, completedCount);
         
-        // 4. Show the page
+        // 5. Show the page
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         document.getElementById('page-student-course-viewer').classList.add('active');
+        document.getElementById('sidebarToggleBar').classList.add('visible');
         
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
     } catch (err) {
         alert("Failed to load course: " + err.message);
+        console.error(err);
     } finally {
         setLoading(false);
     }
