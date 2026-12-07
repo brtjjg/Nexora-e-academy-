@@ -65,16 +65,21 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </script>
 
 <style>
-:root{
-  --navy:#0B1F3A;--navy-light:#172B4D;--blue:#29A9E8;--blue-dark:#1E8BC3;
-  --gold:#D4A63A;--gold-light:#E8C84A;--gold-dark:#A67C1E;
-  --bg:#F5F7FA;--white:#FFF;--text-primary:#172B4D;--text-secondary:#64748B;
-  --success:#16A34A;--danger:#EF4444;--warning:#F59E0B;
-  --shadow:0 4px 20px rgba(11,31,58,0.12);--shadow-hover:0 8px 40px rgba(11,31,58,0.2);
-  --radius:16px;--sidebar-width:260px;
-  --nx-navy:#142B4A;--nx-navy-dark:#061F46;--nx-blue:#087FF5;
-  --nx-blue-light:#EEF7FF;--nx-green:#16A765;--nx-page:#F5F8FC;
-  --nx-border:#D9E5F2;--nx-secondary:#64748B;--nx-pdf:#E53935;
+:root {
+  --navy: #071B35;         /* Deep navy for main branding */
+  --navy-light: #123C69;   /* Royal blue for navigation */
+  --blue: #29A9E8;         /* Active learning blue */
+  --gold: #F59E0B;         /* Golden amber for achievements */
+  --success: #16A34A;      /* Emerald green for progress */
+  --purple: #7C3AED;       /* Purple for AI features */
+  --bg: #F1F5F9;           /* Light background */
+  --white: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+  --border: #E2E8F0;
+  --shadow: 0 4px 20px rgba(7, 27, 53, 0.08);
+  --shadow-hover: 0 10px 30px rgba(7, 27, 53, 0.15);
+  --radius: 16px;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text-primary);line-height:1.6}
@@ -392,6 +397,116 @@ table tbody tr:hover{background:#f8fafc}
 .payment-status-badge.paid { background: #dcfce7; color: #166534; }
 .payment-status-badge.unpaid { background: #fee2e2; color: #991b1b; }
 .payment-status-badge.partial { background: #fef3c7; color: #92400e; }
+/* ─── PREMIUM LMS ANIMATIONS & STYLES ─── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fillProgress {
+  from { stroke-dashoffset: 326.72; }
+}
+
+.animate-fade-in { animation: fadeInUp 0.4s ease-out forwards; }
+
+/* Course Hero Banner */
+.course-hero-banner {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--navy), var(--navy-light));
+    margin-bottom: 2rem;
+    box-shadow: var(--shadow);
+}
+.course-hero-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.6;
+}
+.course-hero-overlay {
+    position: absolute;
+    inset: 0;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: linear-gradient(to top, rgba(7, 27, 53, 0.9) 0%, rgba(7, 27, 53, 0.2) 100%);
+    color: white;
+}
+.course-hero-overlay h1 { font-size: 2.5rem; margin-bottom: 0.5rem; color: white; }
+.course-hero-overlay p { font-size: 1.1rem; max-width: 800px; margin-bottom: 1rem; opacity: 0.9; }
+
+/* Circular Progress */
+.progress-circle-wrapper {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.progress-ring__circle-fill {
+    transition: stroke-dashoffset 1.5s ease-in-out;
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+    stroke-linecap: round;
+}
+.progress-text {
+    position: absolute;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+}
+.progress-text span { font-size: 2rem; font-weight: 800; color: var(--navy); line-height: 1; }
+.progress-text small { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700; letter-spacing: 1px; margin-top: 4px; }
+
+/* Module Accordion Cards */
+.module-card {
+    background: var(--white);
+    border-radius: 12px;
+    margin-bottom: 1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+.module-card:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+.module-header {
+    padding: 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    background: var(--white);
+}
+.module-header h3 { font-size: 1.1rem; color: var(--navy); margin: 0; }
+.module-header .meta { font-size: 0.85rem; color: var(--text-secondary); }
+.module-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease-out;
+    background: #F8FAFC;
+    border-top: 1px solid var(--border);
+}
+.module-body.open { max-height: 2000px; /* Adjust based on lessons count */ }
+
+/* Lesson Items */
+.lesson-item {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.lesson-item:last-child { border-bottom: none; }
+.lesson-item:hover { background: #EFF6FF; }
+.lesson-item.completed i { color: var(--success); }
+.lesson-item.locked i { color: var(--text-secondary); }
+.lesson-item i { font-size: 1.2rem; margin-right: 12px; width: 24px; text-align: center; }
 </style>
 </head>
 <body>
