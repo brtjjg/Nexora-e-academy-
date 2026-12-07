@@ -14,6 +14,7 @@ const { requireAuth } = require('../middleware');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }); // 5MB limit
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
+
 // Mount the Google OAuth router on the same router
 const authGoogleRouter = require('./auth-google');
 router.use('/', authGoogleRouter);
@@ -143,7 +144,12 @@ router.post('/profile/avatar', requireAuth, upload.single('avatar'), asyncHandle
     const filename = `avatars/${req.user.user_id}-${Date.now()}.${ext}`;
     
     // Upload to Supabase Storage (nexora-videos bucket)
-    const { error } = await supabase.storage.from('nexora-videos').upload(filename, req.file.buffer, { contentType: req.file.mimetype });
+    // FIXED: Added duplex: 'half' to prevent fetch failed errors in Node.js
+    const { error } = await supabase.storage.from('nexora-videos').upload(filename, req.file.buffer, { 
+        contentType: req.file.mimetype,
+        duplex: 'half' 
+    });
+    
     if (error) throw new Error(error.message);
     
     // Get public URL
