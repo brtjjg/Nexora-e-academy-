@@ -1837,7 +1837,45 @@ async function enrollInCourse(courseId) {
     catch (err) { alert('❌ ' + (err.data?.error || err.message)); }
 }
 
-async function openCourseViewer(courseId) { await openCourseLearning(courseId); }
+async function openCourseViewer(courseId) {
+    setLoading(true);
+    try {
+        // 1. Fetch the data from your API (assuming you already have these endpoints)
+        const [courseData, modulesData] = await Promise.all([
+            api('/courses/' + courseId),
+            api('/courses/' + courseId + '/modules') 
+        ]);
+
+        const course = courseData.course;
+        const modules = modulesData.modules;
+        
+        // 2. Calculate progress
+        let completedLessons = 0;
+        let totalLessons = 0;
+        
+        // Add up total lessons and calculate completed
+        modules.forEach(m => {
+            totalLessons += m.lessons.length;
+            m.lessons.forEach(l => {
+                if (l.is_completed) completedLessons++;
+            });
+        });
+
+        const progressPercent = totalLessons === 0 ? 0 : (completedLessons / totalLessons) * 100;
+
+        // 3. Render the new UI
+        document.getElementById('studentCourseViewerContent').innerHTML = renderPremiumCourseViewer(course, modules, progressPercent, completedLessons);
+        
+        // 4. Show the page
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page-student-course-viewer').classList.add('active');
+        
+    } catch (err) {
+        alert("Failed to load course: " + err.message);
+    } finally {
+        setLoading(false);
+    }
+}
 
 function computeCourseAccess(course, enrollment, lessons) {
     const price = parseFloat((enrollment && enrollment.course_price) || course.price || 0);
